@@ -1,0 +1,2 @@
+Copia aqui mediamtx.exe (MediaMTX 1.21.2) y ffmpeg.exe (FFmpeg 9.0.2).
+Si ya estan en el PATH, no hace falta.

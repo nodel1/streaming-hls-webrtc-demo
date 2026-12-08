@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metricas del servidor - Demo Taller G y H</title>
+<style>
+  :root { --marino:#1F3864; --claro:#DAE8FC; --amarillo:#FFF2CC; --gris:#5f6673; --fondo:#F4F6FA; }
+  body { margin:0; font-family:Arial, sans-serif; background:var(--fondo); color:#1b1b1b; }
+  header { padding:12px 20px; background:var(--marino); color:#fff; }
+  header h1 { margin:0; font-size:26px; }
+  header p { margin:4px 0 0; color:#A4C2F4; font-size:15px; }
+  main { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:16px 20px; }
+  section { background:#fff; border:2px solid var(--claro); border-radius:8px; padding:4px 0 8px; }
+  h2 { margin:6px 14px 8px; font-size:20px; color:var(--marino); }
+  table { width:100%; border-collapse:collapse; font-size:19px; }
+  td { padding:6px 14px; border-top:1px solid #e3e7ee; }
+  td:last-child { text-align:right; font:700 20px Consolas, monospace; }
+  tr.clave td { background:var(--amarillo); }
+  pre { grid-column:1 / -1; margin:0; background:#fff; border:1px solid #d5dbe6; border-radius:8px; padding:10px 14px;
+        font-size:13px; max-height:560px; overflow:auto; color:var(--gris); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Métricas del servidor de streaming (MediaMTX)</h1>
+  <p>Lo que publica MediaMTX en formato Prometheus (http:
+    recogería Prometheus y dibujaría Grafana.</p>
+</header>
+<main>
+  <section><h2>Quién está leyendo el directo</h2><table id="lectores"></table></section>
+  <section><h2>Tráfico</h2><table id="trafico"></table></section>
+  <pre id="crudo"></pre>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NOMBRES = { rtmpConn: 'Por RTMP (transcodificador y copia para WebRTC)', hlsSession: 'Reproductores LL-HLS',
+                  webRTCSession: 'Espectadores WebRTC', hlsMuxer: 'Muxer LL-HLS', rtmpSource: 'Copia interna' };
+const mb = b => (b / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' MB';
+let antes = null, tAntes = 0;
+
+async function lee() {
+  let txt;
+  try { txt = await (await fetch('http://localhost:9998/metrics')).text(); }
+  catch (e) { $('crudo').textContent = 'MediaMTX no responde'; return; }
+  const m = {}, filas = [];
+  for (const l of txt.split('\n')) {
+    if (!l || l.startsWith('#')) continue;
+    const i = l.lastIndexOf(' ');
+    m[l.slice(0, i)] = +l.slice(i + 1);
+    if (/^(paths|webrtc_sessions|rtmp_conns|hls_muxers)/.test(l) && !/deprecated|bytes_sent|bytes_received/.test(l)) filas.push(l);
+  }
+  $('crudo').textContent = filas.join('\n');
+  const suma = n => Object.entries(m).filter(([k]) => k === n || k.startsWith(n + '{')).reduce((a, [, v]) => a + v, 0);
+  const lect = [];
+  for (const [k, v] of Object.entries(m)) {
+    const r = k.match(/^paths_readers\{name="([^"]+)",readerType="([^"]*)"/);
+    if (r) lect.push(`<tr${r[2] === 'webRTCSession' ? ' class="clave"' : ''}><td>Ruta «${r[1]}» · ${NOMBRES[r[2]] || r[2] || 'lectores'}</td><td>${v}</td></tr>`);
+  }
+  lect.push(`<tr><td>Sesiones WebRTC abiertas</td><td>${suma('webrtc_sessions')}</td></tr>`);
+  $('lectores').innerHTML = lect.join('');
+  const ahora = Date.now(), entra = m['paths_inbound_bytes{name="directo",state="ready"}'] || 0;
+  const sale = Object.entries(m).filter(([k]) => k.startsWith('paths_outbound_bytes')).reduce((a, [, v]) => a + v, 0);
+  let ritmo = '-';
+  if (antes) ritmo = ((sale - antes) * 8 / ((ahora - tAntes) / 1000) / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s';
+  antes = sale; tAntes = ahora;
+  $('trafico').innerHTML = `
+    <tr><td>Recibido del emisor</td><td>${mb(entra)}</td></tr>
+    <tr><td>Enviado a los lectores</td><td>${mb(sale)}</td></tr>
+    <tr class="clave"><td>Salida ahora mismo</td><td>${ritmo}</td></tr>
+    <tr><td>Paquetes RTP enviados por WebRTC</td><td>${suma('webrtc_sessions_outbound_rtp_packets').toLocaleString('es-ES')}</td></tr>
+    <tr><td>Fotogramas descartados por WebRTC</td><td>${suma('webrtc_sessions_outbound_frames_discarded')}</td></tr>`;
+}
+lee();
+setInterval(lee, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Taller G y H - HLS, LL-HLS y WebRTC</title>
+<style>
+  :root { --marino:#1F3864; --azul:#2F5597; --claro:#DAE8FC; --amarillo:#FFF2CC; --verde:#2E7D32; --rojo:#C0392B;
+          --gris:#5f6673; --fondo:#F4F6FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, sans-serif; background:var(--fondo); color:#1b1b1b; }
+  header { display:flex; align-items:center; gap:24px; padding:10px 20px; background:var(--marino); color:#fff; }
+  header h1 { font-size:24px; margin:0; flex:1; }
+  .reloj { text-align:right; }
+  .reloj small { display:block; font-size:14px; color:#A4C2F4; }
+  .reloj b { font:700 40px Consolas, monospace; letter-spacing:1px; }
+  main { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; padding:14px 20px 8px; }
+  .tarjeta { background:#fff; border:2px solid var(--claro); border-radius:8px; overflow:hidden; }
+  .tarjeta h2 { margin:0; padding:8px 12px 2px; font-size:22px; color:var(--marino); }
+  .tarjeta .sub { padding:0 12px 8px; font-size:14px; color:var(--gris); min-height:36px; }
+  .pantalla { position:relative; background:#000; aspect-ratio:16/9; }
+  .pantalla video, .pantalla canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .pantalla canvas { display:none; }
+  body.congelado .pantalla canvas { display:block; }
+  .estado { position:absolute; left:8px; bottom:8px; padding:3px 8px; border-radius:4px; font-size:14px;
+            background:rgba(0,0,0,.7); color:#fff; }
+  .estado:empty { display:none; }
+  table { width:100%; border-collapse:collapse; font-size:17px; }
+  td { padding:5px 12px; border-top:1px solid #e3e7ee; }
+  td:last-child { text-align:right; font-weight:700; font-family:Consolas, monospace; }
+  tr.clave td { background:var(--amarillo); font-size:19px; }
+  footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:6px 20px 14px; }
+  .grupo { display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #d5dbe6; border-radius:8px;
+           padding:6px 10px; }
+  .grupo span { font-weight:700; color:var(--marino); margin-right:4px; }
+  button { font:700 15px Arial; padding:7px 12px; border:0; border-radius:6px; cursor:pointer; background:var(--claro);
+           color:var(--marino); }
+  button.activo { background:var(--azul); color:#fff; }
+  button.medir { background:#BF9000; color:#fff; }
+  #congelado { font:700 18px Arial; color:var(--rojo); }
+  #admision { font-size:15px; max-width:430px; }
+  .ok { color:var(--verde); font-weight:700; } .mal { color:var(--rojo); font-weight:700; }
+  a { color:var(--azul); font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>El mismo directo por tres caminos: HLS clásico, LL-HLS y WebRTC</h1>
+  <div class="reloj"><small>Hora de este ordenador (la del espectador)</small><b id="reloj">--:--:--.---</b></div>
+</header>
+
+<main>
+  <section class="tarjeta">
+    <h2>1 · HLS clásico</h2>
+    <div class="sub">Transcodificado a 3 calidades (FFmpeg), trozos de 4 s por HTTP desde el servidor web, que hace de
+      CDN. Adapta la calidad (ABR).</div>
+    <div class="pantalla"><video id="v1" muted playsinline></video><canvas id="c1"></canvas><div class="estado" id="e1"></div></div>
+    <table>
+      <tr class="clave"><td>Retraso medido</td><td id="r1">-</td></tr>
+      <tr class="clave"><td>Calidad que recibe</td><td id="h1-calidad">-</td></tr>
+      <tr><td>Ancho de banda que mide</td><td id="h1-bw">-</td></tr>
+      <tr><td>Buffer (vídeo guardado)</td><td id="h1-buffer">-</td></tr>
+      <tr><td>Paradas por buffering</td><td id="h1-paradas">0</td></tr>
+    </table>
+  </section>
+
+  <section class="tarjeta">
+    <h2>2 · LL-HLS (HLS de baja latencia)</h2>
+    <div class="sub">Desde MediaMTX: trozos de 1 s partidos en partes de 200 ms, también por HTTP. Una sola calidad
+      (la del emisor).</div>
+    <div class="pantalla"><video id="v2" muted playsinline></video><canvas id="c2"></canvas><div class="estado" id="e2"></div></div>
+    <table>
+      <tr class="clave"><td>Retraso medido</td><td id="r2">-</td></tr>
+      <tr class="clave"><td>Calidad que recibe</td><td id="h2-calidad">-</td></tr>
+      <tr><td>Ancho de banda que mide</td><td id="h2-bw">-</td></tr>
+      <tr><td>Buffer (vídeo guardado)</td><td id="h2-buffer">-</td></tr>
+      <tr><td>Paradas por buffering</td><td id="h2-paradas">0</td></tr>
+    </table>
+  </section>
+
+  <section class="tarjeta">
+    <h2>3 · WebRTC</h2>
+    <div class="sub">Desde MediaMTX: RTP sobre UDP, sin trozos. Prefiere perder un paquete a esperarlo.</div>
+    <div class="pantalla"><video id="v3" muted playsinline></video><canvas id="c3"></canvas><div class="estado" id="e3"></div></div>
+    <table>
+      <tr class="clave"><td>Retraso medido</td><td id="r3">-</td></tr>
+      <tr class="clave"><td>Calidad que recibe</td><td id="w-calidad">-</td></tr>
+      <tr><td>Tasa de bits recibida</td><td id="w-bw">-</td></tr>
+      <tr><td>Jitter</td><td id="w-jitter">-</td></tr>
+      <tr><td>Paquetes perdidos</td><td id="w-perdidos">-</td></tr>
+      <tr><td>Buffer de jitter</td><td id="w-buffer">-</td></tr>
+    </table>
+  </section>
+</main>
+
+<footer>
+  <div class="grupo"><span>Red del HLS clásico</span>
+    <button data-kbps="0" class="activo">Sin límite</button>
+    <button data-kbps="5000">5 Mbit/s</button>
+    <button data-kbps="1500">1,5 Mbit/s</button>
+    <button data-kbps="500">0,5 Mbit/s</button>
+  </div>
+  <div class="grupo"><button class="medir" id="medir">Congelar y medir</button><span id="congelado"></span></div>
+  <div class="grupo"><button id="nuevo">Nuevo espectador WebRTC</button><span id="admision"></span></div>
+  <div class="grupo"><a href="/metricas.html" target="_blank">Métricas del servidor</a></div>
+</footer>
+
+<script src="hls.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const MEDIAMTX_HLS = 'http://localhost:8888/directo/index.m3u8';
+const WHEP = 'http://localhost:8889/webrtc/whep';
+const hora = d => d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+const mbps = bps => (bps / 1e6).toFixed(2).replace('.', ',') + ' Mbit/s';
+const seg = s => s.toFixed(1).replace('.', ',') + ' s';
+
+(function pinta() { $('reloj').textContent = hora(new Date()); requestAnimationFrame(pinta); })();
+
+function reproductorHls(video, url, prefijo, bajaLatencia) {
+  const paradas = { n: 0 };
+  let empezado = false;
+  video.addEventListener('playing', () => { empezado = true; });
+  video.addEventListener('waiting', () => { if (empezado) $(prefijo + '-paradas').textContent = ++paradas.n; });
+  const arranca = () => {
+    const hls = new Hls(bajaLatencia ? { lowLatencyMode: true, backBufferLength: 10 }
+                                     : { liveSyncDurationCount: 3, backBufferLength: 10,
+                                         abrEwmaFastLive: 1, abrEwmaSlowLive: 2,
+                                         maxLiveSyncPlaybackRate: 1.5 });
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    hls.on(Hls.Events.ERROR, (e, d) => {
+      if (d.fatal) { hls.destroy(); setTimeout(arranca, 2000); }
+    });
+    video._hls = hls;
+  };
+  arranca();
+  setInterval(() => {
+    const hls = video._hls;
+    if (!hls) return;
+    const nivel = hls.levels && hls.levels[hls.currentLevel];
+    $(prefijo + '-calidad').textContent = nivel
+      ? `${nivel.height}p · ${nivel.bitrate ? mbps(nivel.bitrate) : 'origen'}` : '-';
+    if (hls.bandwidthEstimate) $(prefijo + '-bw').textContent = mbps(hls.bandwidthEstimate);
+    const b = video.buffered;
+    if (b.length) $(prefijo + '-buffer').textContent = seg(Math.max(0, b.end(b.length - 1) - video.currentTime));
+  }, 500);
+}
+reproductorHls($('v1'), '/hls/master.m3u8', 'h1', false);
+reproductorHls($('v2'), MEDIAMTX_HLS, 'h2', true);
+
+async function conectaWhep(alRecibir) {
+  const pc = new RTCPeerConnection();
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.ontrack = ev => alRecibir && alRecibir(ev.streams[0] || new MediaStream([ev.track]));
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(ok => {
+    if (pc.iceGatheringState === 'complete') return ok();
+    pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && ok();
+    setTimeout(ok, 1500);
+  });
+  const r = await fetch(WHEP, { method: 'POST', headers: { 'Content-Type': 'application/sdp' },
+                                body: pc.localDescription.sdp });
+  if (!r.ok) { pc.close(); const e = new Error(await r.text()); e.status = r.status; throw e; }
+  await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+  return pc;
+}
+
+let pcPrincipal = null, ultimo = null;
+async function webrtc() {
+  $('e3').textContent = 'Conectando...';
+  try {
+    pcPrincipal = await conectaWhep(s => { $('v3').srcObject = s; $('v3').play().catch(() => {}); });
+    $('e3').textContent = '';
+    pcPrincipal.onconnectionstatechange = () => {
+      if (['failed', 'closed'].includes(pcPrincipal.connectionState)) { pcPrincipal.close(); setTimeout(webrtc, 2000); }
+    };
+  } catch (e) {
+    $('e3').textContent = 'Sin emisión todavía: reintentando...';
+    setTimeout(webrtc, 2000);
+  }
+}
+webrtc();
+
+setInterval(async () => {
+  if (!pcPrincipal) return;
+  const st = await pcPrincipal.getStats();
+  st.forEach(s => {
+    if (s.type !== 'inbound-rtp' || s.kind !== 'video') return;
+    if (s.frameHeight) $('w-calidad').textContent = `${s.frameHeight}p · ${Math.round(s.framesPerSecond || 0)} fps`;
+    if (ultimo) $('w-bw').textContent = mbps((s.bytesReceived - ultimo.bytesReceived) * 8 /
+                                              ((s.timestamp - ultimo.timestamp) / 1000));
+    $('w-jitter').textContent = (s.jitter * 1000).toFixed(1).replace('.', ',') + ' ms';
+    $('w-perdidos').textContent = `${s.packetsLost} de ${s.packetsReceived + s.packetsLost}`;
+    if (s.jitterBufferEmittedCount)
+      $('w-buffer').textContent = Math.round(s.jitterBufferDelay / s.jitterBufferEmittedCount * 1000) + ' ms';
+    ultimo = s;
+  });
+}, 1000);
+
+const lienzo = document.createElement('canvas'); lienzo.width = 480; lienzo.height = 270;
+const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+const MOD = 1 << 24;
+function leeHora(video) {
+  if (!video.videoWidth || video.readyState < 2) return null;
+  ctx.drawImage(video, 0, 0, 480, 270);
+  const px = x => { const d = ctx.getImageData(Math.round((x + 28) / 1920 * 480), Math.round(1053 / 1080 * 270), 1, 1).data;
+                    return (d[0] + d[1] + d[2]) / 3 > 128; };
+  if (!px(1680) || px(1740)) return null;
+  let n = 0;
+  for (let i = 0; i < 24; i++) if (px(240 + 60 * i)) n += 2 ** i;
+  return n;
+}
+const medias = { 1: [], 2: [], 3: [] };
+setInterval(() => {
+  for (const k of [1, 2, 3]) {
+    const n = leeHora($('v' + k));
+    if (n === null) continue;
+    const ms = ((Date.now() % MOD) - n + MOD) % MOD;
+    if (ms > 120000) continue;
+    const m = medias[k]; m.push(ms); if (m.length > 4) m.shift();
+    const media = m.reduce((a, b) => a + b, 0) / m.length;
+    $('r' + k).textContent = media < 1000 ? Math.round(media) + ' ms' : seg(media / 1000);
+  }
+}, 500);
+
+function marcaRed(kbps) {
+  document.querySelectorAll('[data-kbps]').forEach(b => b.classList.toggle('activo', +b.dataset.kbps === kbps));
+}
+document.querySelectorAll('[data-kbps]').forEach(b => b.onclick = async () => {
+  const r = await fetch('/limite?kbps=' + b.dataset.kbps);
+  marcaRed((await r.json()).kbps);
+});
+fetch('/estado').then(r => r.json()).then(j => marcaRed(j.kbps)).catch(() => {});
+
+$('medir').onclick = () => {
+  if (document.body.classList.contains('congelado')) {
+    document.body.classList.remove('congelado');
+    $('medir').textContent = 'Congelar y medir'; $('congelado').textContent = '';
+    return;
+  }
+  const ahora = new Date();
+  for (const k of [1, 2, 3]) {
+    const v = $('v' + k), c = $('c' + k);
+    c.width = v.videoWidth || 1280; c.height = v.videoHeight || 720;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  }
+  document.body.classList.add('congelado');
+  $('medir').textContent = 'Seguir';
+  $('congelado').textContent = 'Hora del espectador al congelar: ' + hora(ahora);
+};
+
+const extra = [];
+$('nuevo').onclick = async () => {
+  $('admision').textContent = 'Pidiendo entrar...';
+  try {
+    const pc = await conectaWhep();
+    extra.push(pc);
+    $('admision').innerHTML = `<span class="ok">Aceptado</span>: ya sois ${1 + extra.length} espectadores WebRTC ` +
+      '(se va a los 30 s)';
+    setTimeout(() => { pc.close(); extra.splice(extra.indexOf(pc), 1); }, 30000);
+  } catch (e) {
+    $('admision').innerHTML = `<span class="mal">Rechazado (HTTP ${e.status || '?'})</span>: el servidor ya tiene ` +
+      'el máximo de espectadores. Es el control de admisión.';
+  }
+};
+window.addEventListener('pagehide', () => { pcPrincipal && pcPrincipal.close(); extra.forEach(pc => pc.close()); });
+</script>
+</body>
+</html>

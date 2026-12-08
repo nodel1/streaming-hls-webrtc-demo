@@ -1,0 +1,4 @@
+[0:v]split=3[a][b][c];
+[a]scale=1920:1080,drawtext=fontfile='C\:/Windows/Fonts/arialbd.ttf':text='Calidad 1080p - 5 Mbps':fontsize=60:fontcolor=yellow:box=1:boxcolor=black@0.8:boxborderw=14:x=30:y=30[v0];
+[b]scale=1280:720,drawtext=fontfile='C\:/Windows/Fonts/arialbd.ttf':text='Calidad 720p - 2,5 Mbps':fontsize=40:fontcolor=yellow:box=1:boxcolor=black@0.8:boxborderw=10:x=20:y=20[v1];
+[c]scale=640:360,drawtext=fontfile='C\:/Windows/Fonts/arialbd.ttf':text='Calidad 360p - 0,6 Mbps':fontsize=20:fontcolor=yellow:box=1:boxcolor=black@0.8:boxborderw=5:x=10:y=10[v2]

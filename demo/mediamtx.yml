@@ -1,0 +1,32 @@
+
+logLevel: info
+
+metrics: true
+metricsAddress: :9998
+metricsAllowOrigins: ["*"]
+
+rtsp: false
+srt: false
+moq: false
+
+rtmp: true
+rtmpAddress: :1935
+
+hls: true
+hlsAddress: :8888
+hlsVariant: lowLatency
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+hlsAllowOrigins: ["*"]
+
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcAllowOrigins: ["*"]
+
+paths:
+  directo:
+
+  webrtc:
+    source: rtmp://localhost:1935/directo
+    maxReaders: 2
