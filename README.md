@@ -1,7 +1,5 @@
 # Streaming en directo: HLS frente a WebRTC
 
-Taller de las Unidades G y H de **Arquitectura y Servicios de Internet** (Máster, Universidad de Burgos, 2026).
-
 Autor: Noel Del Río González
 
 ## Qué es
@@ -15,7 +13,6 @@ directo con un reloj y lo envía a la vez por HLS clásico, LL-HLS y WebRTC, par
 | --- | --- |
 | `demo/` | El emisor, el servidor de streaming y la página que compara los tres caminos |
 | `diagramas/` | Los diagramas de draw.io |
-| `presentacion/` | Las diapositivas en PDF |
 
 ## Cómo arrancar la demo
 
